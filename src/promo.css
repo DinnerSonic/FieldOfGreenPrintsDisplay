@@ -1,0 +1,17 @@
+/* One-day promotion stickers on the welcome screen (src/promo.js). */
+.promo { position: absolute; inset: 0; z-index: 5; pointer-events: none; transition: opacity 320ms ease; }
+.promo[hidden] { display: none; }
+/* Welcome screen only: gone once someone taps in, and while another screen covers home. */
+#stage.entered .promo { opacity: 0; }
+#stage.home-covered .promo { display: none; }
+
+.promo-sticker {
+  position: absolute; padding: 14px 26px; border: 5px solid #fff; border-radius: 22px;
+  background: #FF6FA3; color: #fff; text-align: center; white-space: nowrap;
+  font-family: 'Bagel Fat One', cursive; line-height: 1.05;
+  text-shadow: 0 3px 0 rgba(160, 30, 80, .45);
+  box-shadow: 0 6px 0 #c14275, 0 14px 24px rgba(60, 20, 40, .28);
+}
+/* Placed in the open space: under the start of the logo, and beside the "Tap for details!" button. */
+.promo-a { left: 30px; top: 262px; font-size: 36px; transform: rotate(-6deg); }
+.promo-b { right: 26px; bottom: 116px; width: 270px; font-size: 30px; white-space: normal; transform: rotate(5deg); }

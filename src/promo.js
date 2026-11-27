@@ -1,0 +1,36 @@
+// One-day promotions: stickers on the welcome ("Come on in!") screen.
+//
+// Each one only shows on its own date, by the iPad's clock, so it disappears by itself at
+// midnight. To remove them for good, delete the entry below (or delete this file, promo.css,
+// and the `import './promo.js'` line in main.js).
+
+import './promo.css';
+
+const PROMOS = [
+  { date: '2026-11-27', title: 'Pink Friday sale!', sub: '20% off discounts and more!' },
+];
+
+const today = () => {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+};
+
+const stage = document.querySelector('#stage');
+const stickers = PROMOS.map((p) => {
+  const box = document.createElement('div');
+  box.className = 'promo';
+  box.hidden = true;
+  box.innerHTML = '<div class="promo-sticker promo-a"></div><div class="promo-sticker promo-b"></div>';
+  box.querySelector('.promo-a').textContent = p.title;
+  box.querySelector('.promo-b').textContent = p.sub;
+  stage.append(box);
+  return { box, date: p.date };
+});
+
+// Checked every minute, so a sticker appears and disappears at midnight without a reload.
+function update() {
+  const t = today();
+  for (const s of stickers) s.box.hidden = s.date !== t;
+}
+update();
+setInterval(update, 60 * 1000);

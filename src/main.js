@@ -10,6 +10,8 @@ import {
   setPerfUploader, perfCommand, perfState, perfSetEffects, perfSetNumbers,
 } from './perf.js';
 import { startRemote, uploadLog } from './remote.js';
+// One-day promotion stickers on the welcome screen (dated; delete this line + src/promo.* to remove).
+import './promo.js';
 import {
   APPS_SCRIPT_URL, SHOW_WELCOME, IDLE_SECONDS, PHOTO_MAX_EDGE, PHOTO_JPEG_QUALITY, KEEP_SENT_DAYS,
 } from './config.js';
