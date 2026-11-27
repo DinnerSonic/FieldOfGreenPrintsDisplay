@@ -94,6 +94,16 @@
     </section>
 
     <section class="ct-card">
+      <h2>Send a file to the iPad</h2>
+      <form id="ctFile" class="ct-buttons">
+        <input id="ctFileInput" type="file">
+        <button type="submit">Send file</button>
+        <span id="ctFileMsg" class="ct-note"></span>
+      </form>
+      <p class="ct-note">Up to 33 MB. The kiosk shows a “Save” box; tap it on the iPad and pick <b>Save to Files</b> (or an app like VLC). Goes through Google, so it works even though the Wi-Fi keeps devices apart.</p>
+    </section>
+
+    <section class="ct-card">
       <h2>Performance logs <button id="ctRefreshLogs" class="ct-small">Refresh</button></h2>
       <p class="ct-note">Every log the kiosk finishes is saved here (and in Google Drive, in “_Kiosk performance logs”).</p>
       <ul id="ctLogs" class="ct-logs"></ul>

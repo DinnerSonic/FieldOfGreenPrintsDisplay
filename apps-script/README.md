@@ -86,13 +86,19 @@ To turn it on (once):
 
 To change the password later, edit the script property; no new deployment needed.
 
+**Send a file to the iPad:** on the control page, pick a file (up to 33 MB) and click
+**Send file**. It's stored in `_Kiosk file transfers/` and the kiosk downloads it and shows a
+box with **Save…**; tap it on the iPad and choose **Save to Files** or an app such as VLC.
+Sent files can be fetched for 6 hours and are trashed after that (the next time a file is sent).
+
 ## Notes
 
 - "Anyone" access is needed so the iPad can post without signing in. The URL and the
   `SHARED_KEY` both end up in the public web page, so treat them as a spam filter, not a
   password. Nobody can *read* your Drive through this script; it can only add requests.
   The one exception is the remote control, which needs `CONTROL_PASSWORD` and can only read
-  the kiosk's status and the files in the performance-log folder.
+  the kiosk's status and the files in the performance-log folder. Files you send to the kiosk
+  can only be fetched with the random ticket that comes with the command, for 6 hours.
 - If you change `SHARED_KEY` in `Code.gs`, change `APPS_SCRIPT_KEY` in `src/config.js` to match.
 - Requests that fail are retried. The script ignores repeats of the same request ID, so you
   won't get duplicate folders.

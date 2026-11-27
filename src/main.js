@@ -10,6 +10,7 @@ import {
   setPerfUploader, perfCommand, perfState, perfSetEffects, perfSetNumbers,
 } from './perf.js';
 import { startRemote, uploadLog } from './remote.js';
+import { receiveFile } from './filedrop.js';
 // One-day promotion stickers on the welcome screen (dated; delete this line + src/promo.* to remove).
 import './promo.js';
 import {
@@ -827,6 +828,7 @@ async function runRemote(cmd) {
     await applyTheme();
     return 'theme ' + settingLabel(cmd.setting);
   }
+  if (cmd.do === 'file') return receiveFile(cmd);
   if (cmd.do === 'reload') { setTimeout(() => location.reload(), 800); return 'reloading'; }
   if (cmd.do === 'perf') return perfCommand(cmd.action);
   if (cmd.do === 'effects') return perfSetEffects(cmd.off);

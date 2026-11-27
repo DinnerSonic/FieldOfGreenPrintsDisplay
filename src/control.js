@@ -112,6 +112,7 @@ function describe(cmd) {
   if (cmd.do === 'perf') return 'log ' + cmd.action;
   if (cmd.do === 'numbers') return 'numbers ' + (cmd.on ? 'on' : 'off');
   if (cmd.do === 'effects') return 'effects off: ' + (cmd.off.join(', ') || 'none');
+  if (cmd.do === 'file') return 'file ' + cmd.name;
   if (cmd.do === 'snow') return 'pieces: ' + (cmd.motion || (cmd.count == null ? 'theme’s own count' : cmd.count));
   return cmd.do;
 }
@@ -157,6 +158,44 @@ $('#ctCount').addEventListener('submit', (e) => {
   $('#ctCountValue').value = n;
   send({ do: 'snow', count: n }, e.submitter);
 });
+
+// ─────────── Sending a file ───────────
+const MAX_FILE_BYTES = 33 * 1024 * 1024; // matches TRANSFER_MAX_CHARS in apps-script/Code.gs
+
+$('#ctFile').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const file = $('#ctFileInput').files[0];
+  const msg = $('#ctFileMsg');
+  if (!password || !file) { msg.textContent = 'Pick a file first.'; return; }
+  if (file.size > MAX_FILE_BYTES) { msg.textContent = 'That file is over 33 MB.'; return; }
+  const btn = e.submitter;
+  btn.disabled = true;
+  msg.textContent = 'Uploading…';
+  try {
+    const data = await toBase64(file);
+    const res = await call('send-file', { name: file.name, mime: file.type, data });
+    if (!res.ok) {
+      msg.textContent = res.error === 'unknown action' ? 'The Apps Script needs updating first (new version).' : 'Failed: ' + res.error;
+    } else {
+      msg.textContent = `Sent ${file.name}. The iPad will show a Save box within a few seconds.`;
+      $('#ctFileInput').value = '';
+    }
+    refresh();
+  } catch (err) {
+    msg.textContent = 'Couldn’t send that. Check your internet connection.';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function toBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
 
 // ─────────── Logs ───────────
 $('#ctRefreshLogs').addEventListener('click', loadLogs);

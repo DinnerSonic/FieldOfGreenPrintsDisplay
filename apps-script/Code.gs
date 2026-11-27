@@ -40,6 +40,10 @@ const MAX_LOGS = 200;                      // older logs are moved to the trash
 const LOG_MAX_CHARS = 500 * 1024;
 const COMMAND_MINUTES = 10;                // commands the kiosk hasn't picked up by then are dropped
 const WATCH_MINUTES = 10;                  // the kiosk checks in quickly for this long after the control page was used
+// Files sent from the control page to the kiosk wait here until it saves them.
+const TRANSFER_FOLDER_NAME = '_Kiosk file transfers';
+const TRANSFER_MAX_CHARS = 45 * 1024 * 1024; // base64 text, about a 33 MB file
+const TRANSFER_HOURS = 6;                    // the kiosk can fetch a sent file for this long
 
 /**
  * GET with no parameters: health check, shows {"ok":true,...}.
@@ -67,6 +71,7 @@ function doPost(e) {
   if (data.type === 'phone-upload') return phoneUpload_(data);
   if (data.type === 'kiosk-checkin') return kioskCheckin_(data);
   if (data.type === 'kiosk-log') return kioskLog_(data);
+  if (data.type === 'kiosk-file') return kioskFile_(data);
   if (data.type === 'control') return control_(data);
   return saveRequest_(data);
 }
@@ -251,18 +256,20 @@ function control_(data) {
     if (!cmd || typeof cmd !== 'object' || typeof cmd.do !== 'string' || JSON.stringify(cmd).length > 2000) {
       return json_({ ok: false, error: 'bad command' });
     }
-    cmd.id = Utilities.getUuid().slice(0, 8);
-    cmd.sent = Date.now();
-    const lock = LockService.getScriptLock();
-    lock.waitLock(10000);
-    try {
-      const cmds = JSON.parse(cache.get('kiosk:cmds') || '[]').slice(-19);
-      cmds.push(cmd);
-      cache.put('kiosk:cmds', JSON.stringify(cmds), COMMAND_MINUTES * 60);
-    } finally {
-      lock.releaseLock();
-    }
-    return json_({ ok: true, id: cmd.id });
+    if (cmd.do === 'file') return json_({ ok: false, error: 'use send-file' });
+    return json_({ ok: true, id: queueCommand_(cmd) });
+  }
+  if (data.action === 'send-file') {
+    // Saved to Drive, then the kiosk is told to fetch it with a one-time ticket.
+    const b64 = String(data.data || '');
+    if (!b64 || b64.length > TRANSFER_MAX_CHARS) return json_({ ok: false, error: 'file too big (33 MB at most)' });
+    const name = safeFileName_(data.name);
+    const mime = /^[\w.+-]+\/[\w.+-]+$/.test(String(data.mime || '')) ? String(data.mime) : 'application/octet-stream';
+    const file = getTransferFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, name));
+    const ticket = Utilities.getUuid().replace(/-/g, '');
+    cache.put('kiosk:file:' + ticket, file.getId(), TRANSFER_HOURS * 60 * 60);
+    cleanupTransfers_();
+    return json_({ ok: true, id: queueCommand_({ do: 'file', ticket: ticket, name: name, size: file.getSize() }) });
   }
   if (data.action === 'logs') {
     const files = getLogFolder_().getFiles();
@@ -287,6 +294,45 @@ function control_(data) {
   return json_({ ok: false, error: 'unknown action' });
 }
 
+function queueCommand_(cmd) {
+  const cache = CacheService.getScriptCache();
+  cmd.id = Utilities.getUuid().slice(0, 8);
+  cmd.sent = Date.now();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const cmds = JSON.parse(cache.get('kiosk:cmds') || '[]').slice(-19);
+    cmds.push(cmd);
+    cache.put('kiosk:cmds', JSON.stringify(cmds), COMMAND_MINUTES * 60);
+  } finally {
+    lock.releaseLock();
+  }
+  return cmd.id;
+}
+
+// The kiosk fetching a file sent from the control page. Only works with the ticket that came
+// with the command, and only for a few hours.
+function kioskFile_(data) {
+  const id = CacheService.getScriptCache().get('kiosk:file:' + String(data.ticket || ''));
+  if (!id) return json_({ ok: false, error: 'expired' });
+  try {
+    const blob = DriveApp.getFileById(id).getBlob();
+    return json_({ ok: true, name: blob.getName(), mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
+  } catch (err) {
+    return json_({ ok: false, error: 'not found' });
+  }
+}
+
+// Sent files are only needed until the kiosk has saved them.
+function cleanupTransfers_() {
+  const cutoff = Date.now() - TRANSFER_HOURS * 60 * 60 * 1000;
+  const files = getTransferFolder_().getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true);
+  }
+}
+
 function trimLogs_(folder) {
   const files = [];
   const it = folder.getFiles();
@@ -307,6 +353,7 @@ function setup() {
   const root = getRoot_();
   getPhoneFolder_();
   getLogFolder_();
+  getTransferFolder_();
   const sheet = getSheet_();
   formatSheet_(sheet);
   if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'cleanupPhoneUploads')) {
@@ -349,6 +396,17 @@ function getLogFolder_() {
   }
   const folder = getRoot_().createFolder(LOG_FOLDER_NAME);
   props.setProperty('LOG_ID', folder.getId());
+  return folder;
+}
+
+function getTransferFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('TRANSFER_ID');
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) {}
+  }
+  const folder = getRoot_().createFolder(TRANSFER_FOLDER_NAME);
+  props.setProperty('TRANSFER_ID', folder.getId());
   return folder;
 }
 
@@ -452,6 +510,11 @@ function link_(url, label) {
 
 function safeName_(s) {
   return String(s).replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 60) || 'request';
+}
+
+// Keeps the extension (safeName_ is for folder names and cuts it off).
+function safeFileName_(s) {
+  return String(s || '').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(-100) || 'file';
 }
 
 function json_(obj) {
