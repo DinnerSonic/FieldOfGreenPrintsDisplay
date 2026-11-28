@@ -14,4 +14,5 @@
 }
 /* Placed in the open space: under the start of the logo, and beside the "Tap for details!" button. */
 .promo-a { left: 30px; top: 262px; font-size: 36px; transform: rotate(-6deg); }
+.promo-note { font-size: 22px; margin-top: 4px; }
 .promo-b { right: 26px; bottom: 116px; width: 270px; font-size: 30px; white-space: normal; transform: rotate(5deg); }
